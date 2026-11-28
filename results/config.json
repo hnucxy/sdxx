@@ -1,12 +1,16 @@
 {
-  "epochs": 15,
-  "per_class": 1000,
+  "epochs": 30,
+  "per_class": 5400,
   "rates": [
-    0.001,
     0.0003
   ],
   "threads": 4,
   "seed": 42,
+  "split_seed": 42,
+  "shift": 0,
+  "flip": false,
+  "schedule": "cosine",
+  "stem": "conv",
   "out": "results",
   "mindspore": "2.6.0",
   "batch": 64

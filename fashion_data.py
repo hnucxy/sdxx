@@ -86,6 +86,21 @@ def patches(images):
     return blocks.reshape(-1, 49, 16).astype(np.float32) / 255
 
 
+def augment(images, shift, flip, shift_rng, flip_rng):
+    if shift:
+        # Independent zero-padded translations for each image.
+        batch, height, width = images.shape
+        padded = np.pad(images, ((0, 0), (shift, shift), (shift, shift)))
+        offsets = shift_rng.integers(0, 2 * shift + 1, (batch, 2))
+        rows = offsets[:, 0, None] + np.arange(height)
+        cols = offsets[:, 1, None] + np.arange(width)
+        images = padded[np.arange(batch)[:, None, None], rows[:, :, None], cols[:, None, :]]
+    if flip:
+        images = np.where(flip_rng.random((len(images), 1, 1)) < 0.5,
+                          images[:, :, ::-1], images)
+    return images
+
+
 def select(blocks, mode="full", k=49, rng=None):
     batch = len(blocks)
     if mode == "full":
@@ -93,12 +108,24 @@ def select(blocks, mode="full", k=49, rng=None):
     elif mode == "center":
         ids = np.broadcast_to(np.arange(49).reshape(7, 7)[1:6, 1:6].ravel(), (batch, 25))
     else:
-        if mode == "energy":
+        if mode in ("energy", "grid_energy"):
             scores = np.square(blocks).sum(axis=2)
-        elif mode == "random":
+        elif mode == "grid_edge":
+            # Forward differences in image coordinates include edges across patch boundaries.
+            image = blocks.reshape(-1, 7, 7, 4, 4).transpose(0, 1, 3, 2, 4).reshape(-1, 28, 28)
+            edges = np.zeros_like(image)
+            edges[:, :, :-1] = np.abs(np.diff(image, axis=2))
+            edges[:, :-1, :] += np.abs(np.diff(image, axis=1))
+            scores = edges.reshape(-1, 7, 4, 7, 4).mean(axis=(2, 4)).reshape(-1, 49)
+        elif mode in ("random", "grid_random"):
             scores = rng.random((batch, 49))
         else:
             raise ValueError(mode)
+        if mode in ("grid_energy", "grid_random", "grid_edge"):
+            if not 16 <= k <= 49:
+                raise ValueError("Grid selection requires 16..49 patches")
+            anchors = np.arange(49).reshape(7, 7)[::2, ::2].ravel()
+            scores[:, anchors] = np.inf
         # Equal energies use raster order. Keep the original position of every patch.
         ids = np.sort(np.argsort(-scores, kind="stable", axis=1)[:, :k], axis=1)
     chosen = blocks if mode == "full" else np.take_along_axis(blocks, ids[:, :, None], axis=1)

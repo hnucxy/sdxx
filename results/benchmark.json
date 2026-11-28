@@ -7,5 +7,6 @@
   "numpy": "1.26.4",
   "batch": 1,
   "warmup": 30,
-  "timed_images": 300
+  "timed_images": 300,
+  "source": "results"
 }

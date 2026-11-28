@@ -1,5 +1,5 @@
 {
   "rate": 0.0003,
-  "epoch": 14,
-  "validation_accuracy": 0.8413333333333334
+  "epoch": 26,
+  "validation_accuracy": 0.8941666666666667
 }
